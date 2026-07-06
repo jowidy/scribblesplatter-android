@@ -1,0 +1,14 @@
+node_modules/
+dist/
+*.zip
+*.apk
+mobile-*.png
+
+# Capacitor/Android generated state
+android/.gradle/
+android/**/build/
+android/local.properties
+
+# Editor noise
+.DS_Store
+Thumbs.db

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">ScribbleSplatter</string>
+    <string name="title_activity_main">ScribbleSplatter</string>
+    <string name="package_name">com.jowidy.scribblesplatter</string>
+    <string name="custom_url_scheme">com.jowidy.scribblesplatter</string>
+</resources>
