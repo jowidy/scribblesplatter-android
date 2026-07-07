@@ -435,6 +435,8 @@ function renderHistoricalStats(target) {
   }
 
   const averagePace = avg(history.map((entry) => entry.averageWpm));
+  const totalWords = sum(history.map((entry) => entry.words));
+  const totalElapsed = sum(history.map((entry) => entry.elapsedSeconds));
   const averageWords = avg(history.map((entry) => entry.words));
   const averageElapsed = avg(history.map((entry) => entry.elapsedSeconds));
   const successRate = history.filter(sessionGoalReached).length * 100 / history.length;
@@ -446,6 +448,8 @@ function renderHistoricalStats(target) {
 
   target.innerHTML = statRows([
     ["Tracked sessions", String(history.length)],
+    ["Total Words", `${totalWords} words`],
+    ["Total Writing Time", formatDuration(totalElapsed)],
     ["Average words per session", fmt(averageWords, 0)],
     ["Average time per session", formatDuration(averageElapsed)],
     ["Session success rate", `${fmt(successRate, 1)}%`],
@@ -736,23 +740,55 @@ function copyDraft() {
 }
 
 async function saveDraft() {
+  const text = els.draft.value;
   const fileName = `scribblesplatter-${new Date().toISOString().slice(0, 10)}.txt`;
-  if (navigator.share && els.draft.value.trim()) {
-    try {
-      await navigator.share({
-        title: fileName,
-        text: els.draft.value
-      });
-      showToast("Draft shared.");
-      return;
-    } catch (error) {
-      if (error?.name === "AbortError") {
-        return;
-      }
-    }
+
+  if (await saveDraftToNativeDocuments(fileName, text)) {
+    return;
   }
 
-  const blob = new Blob([els.draft.value], { type: "text/plain" });
+  downloadDraftFile(fileName, text);
+  showToast(`Download started: ${fileName}`);
+}
+
+async function saveDraftToNativeDocuments(fileName, text) {
+  const capacitor = window.Capacitor;
+  const filesystem = capacitor?.Plugins?.Filesystem;
+  const isNative = capacitor?.isNativePlatform?.() || capacitor?.getPlatform?.() === "android";
+
+  if (!filesystem || !isNative) {
+    return false;
+  }
+
+  const folder = "ScribbleSplatter";
+  const path = `${folder}/${fileName}`;
+
+  try {
+    await filesystem.mkdir({
+      path: folder,
+      directory: "DOCUMENTS",
+      recursive: true
+    }).catch(() => {});
+
+    await filesystem.writeFile({
+      path,
+      data: text,
+      directory: "DOCUMENTS",
+      encoding: "utf8",
+      recursive: true
+    });
+
+    showToast(`Saved to Documents/${path}`);
+    return true;
+  } catch (error) {
+    console.warn("Android save failed", error);
+    showToast("Android save failed; trying download.");
+    return false;
+  }
+}
+
+function downloadDraftFile(fileName, text) {
+  const blob = new Blob([text], { type: "text/plain" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
@@ -1011,6 +1047,10 @@ function niceCeiling(value) {
 function avg(values) {
   const clean = values.filter((value) => Number.isFinite(value));
   return clean.length ? clean.reduce((sum, value) => sum + value, 0) / clean.length : 0;
+}
+
+function sum(values) {
+  return values.reduce((total, value) => total + (Number.isFinite(value) ? value : 0), 0);
 }
 
 function fmt(value, digits) {
